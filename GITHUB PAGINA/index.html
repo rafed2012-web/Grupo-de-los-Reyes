@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión</title>
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        /* ESTILOS DE SEGURIDAD (PANTALLA NEGRA INICIAL) */
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: #fff; height: 100vh; overflow: hidden; }
+        
+        #securityLayer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0a0a0a; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        #securityLayer input {
+            background: #000; border: 1px solid #333; color: #0f0; padding: 15px;
+            text-align: center; font-family: 'Courier New', monospace; font-size: 1.2rem;
+            border-radius: 5px; width: 250px;
+        }
+        #securityLayer h3 { color: #333; font-weight: normal; margin-bottom: 10px; font-size: 0.8rem; }
+        
+        /* ESTILOS DE LA APP (Se ve solo si pasa la seguridad) */
+        .main-app-wrapper { display: none; height: 100vh; overflow-y: auto; }
+        
+        :root {
+            --gold: #FFD700; --gold-dark: #FFA500; --green: #00C853;
+            --blue: #2196F3; --red: #FF5252; --orange: #FF9800;
+            --card-bg: #1a1a2e; --card-bg2: #252540;
+        }
+        
+        /* PANTALLA DE LOGIN INTERNO */
+        .login-screen { height: 100vh; display: flex; justify-content: center; align-items: center; flex-direction: column; background: #0f0f1a; }
+        .login-box { background: var(--card-bg); padding: 30px; border-radius: 15px; border: 1px solid var(--gold); width: 300px; text-align: center; box-shadow: 0 0 20px rgba(255, 215, 0, 0.1); }
+        .login-box h2 { color: var(--gold); margin-bottom: 20px; font-family: 'Arial Black', sans-serif; }
+        .login-box input { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 5px; border: 1px solid #444; background: #0f0f1a; color: #fff; text-align: center; }
+        .login-box button { width: 100%; padding: 10px; background: var(--gold); color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 1rem; }
+        .login-box button:active { background: var(--gold-dark); }
+        .login-error { color: var(--red); font-size: 0.8rem; margin-top: 10px; display: none; }
+        
+        /* LOGO */
+        .logo-container { position: absolute; top: 5px; left: 10px; z-index: 10; display: flex; flex-direction: column; align-items: center; }
+        .herradura-icon { font-size: 2rem; color: var(--gold); text-shadow: 0 0 5px var(--gold); transform: rotate(180deg); letter-spacing: -2px; }
+        .logo-text { font-family: 'Arial Black', sans-serif; font-size: 1rem; font-weight: 900; background: linear-gradient(to top, #ff0000, #ff6600, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 2px #ff0000); margin-top: -8px; animation: fire 1.5s infinite alternate; }
+        @keyframes fire { from { opacity: 0.8; } to { opacity: 1; text-shadow: 0 0 10px #ff0000; } }
+
+        /* APP RESTO DE ESTILOS */
+        .header { background: linear-gradient(90deg, var(--gold), var(--gold-dark)); padding: 10px; text-align: center; position: relative; }
+        .header h1 { color: #1a1a2e; font-size: 1.1rem; }
+        
+        .nav-tabs { display: flex; background: rgba(255,255,255,0.05); overflow-x: auto; position: sticky; top: 0; z-index: 100; }
+        .nav-tabs button { padding: 10px 12px; border: none; background: transparent; color: #fff; cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; font-size: 0.8rem; }
+        .nav-tabs button.active { background: rgba(255,215,0,0.15); color: var(--gold); border-bottom-color: var(--gold); }
+
+        .container { max-width: 100%; padding: 10px; }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .card { background: var(--card-bg); border-radius: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        .card h3 { color: var(--gold); font-size: 0.95rem; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+
+        /* FORMS */
+        .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+        .form-row input, .form-row select { padding: 6px 8px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: rgba(255,255,255,0.1); color: #fff; font-size: 0.85rem; }
+        
+        /* TABLAS */
+        .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .tabla-main { width: 100%; border-collapse: collapse; font-size: 0.75rem; min-width: 600px; }
+        .tabla-main th { background: var(--card-bg2); padding: 8px 4px; color: var(--gold); font-size: 0.7rem; }
+        .tabla-main td { padding: 6px 4px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.03); vertical-align: middle; }
+        
+        .tabla-main input[type="number"], .tabla-main input[type="text"], .tabla-main select { width: 100%; padding: 4px; border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; background: rgba(255,255,255,0.1); color: #fff; text-align: center; font-size: 0.75rem; }
+        .tabla-main input[type="time"] { width: 70px; }
+
+        .fila-ganador { background: linear-gradient(90deg, #FFEB3B, #FFC107) !important; color: #1a1a2e !important; }
+        .fila-ganador td { font-weight: bold; }
+        .fila-ganador input { background: rgba(255,255,255,0.9) !important; color: #1a1a2e !important; font-weight: bold; }
+
+        .check-ganador { width: 16px; height: 16px; cursor: pointer; accent-color: var(--gold); }
+
+        /* BOTONES */
+        .btn { border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 0.8rem; padding: 6px 12px; }
+        .btn-add { background: var(--green); color: white; }
+        .btn-del { background: var(--red); color: white; }
+        .btn-timer { background: var(--blue); color: white; padding: 3px 6px; font-size: 0.7rem; }
+        .btn-guardar { position: fixed; bottom: 12px; right: 12px; background: linear-gradient(135deg, var(--green), #00E676); color: white; padding: 10px 18px; border: none; border-radius: 20px; font-weight: bold; cursor: pointer; z-index: 100; display: flex; align-items: center; gap: 5px; }
+
+        /* COMPONENTES */
+        .carrera-card { background: var(--card-bg); border-radius: 10px; margin-bottom: 12px; overflow: hidden; border: 1px solid rgba(255,215,0,0.2); }
+        .carrera-header { background: linear-gradient(90deg, var(--gold), var(--gold-dark)); padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+        .carrera-top-row { display: flex; justify-content: space-between; align-items: center; }
+        .carrera-numero { font-size: 1rem; font-weight: bold; color: #1a1a2e; }
+        .carrera-inputs-row { display: flex; gap: 10px; }
+        .carrera-inputs-row input { padding: 4px 6px; border: 1px solid rgba(0,0,0,0.2); border-radius: 4px; background: rgba(255,255,255,0.9); color: #000; font-size: 0.75rem; width: 80px; }
+
+        .ejemplares-controls { display: flex; justify-content: space-between; align-items: center; padding: 8px; background: rgba(255,215,0,0.1); }
+        
+        .resumen-carrera { background: var(--card-bg2); padding: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid rgba(255,255,255,0.05); }
+        .resumen-item { text-align: center; padding: 5px; background: rgba(0,0,0,0.2); border-radius: 4px; }
+        .resumen-item .label { font-size: 0.65rem; color: #aaa; display: block; margin-bottom: 2px; }
+        .resumen-item .valor { font-size: 0.9rem; font-weight: bold; color: #fff; }
+        .resumen-item.pote input { width: 100%; background: transparent; border: none; color: var(--gold); text-align: center; font-size: 0.9rem; font-weight: bold; }
+
+        .timers-row { display: flex; gap: 10px; justify-content: flex-end; padding: 8px; background: rgba(0,0,0,0.1); border-top: 1px solid rgba(255,255,255,0.05); }
+        .timer-mini { display: flex; align-items: center; gap: 5px; font-size: 0.75rem; }
+        .timer-mini input { width: 60px; padding: 2px; text-align: center; font-family: 'Courier New', monospace; font-weight: bold; background: #000; color: var(--gold); border: 1px solid var(--gold); border-radius: 3px; }
+
+        /* MODAL TICKET */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+        .ticket { background: white; padding: 20px; width: 280px; border-radius: 8px; text-align: center; font-family: 'Courier New', monospace; color: #333; }
+        .ticket h2 { color: var(--blue); margin-bottom: 10px; }
+        .ticket .line { border-bottom: 1px dashed #ccc; margin: 10px 0; }
+        
+        /* CONSOLIDADO */
+        .cons-card { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 10px; margin-bottom: 10px; border-left: 3px solid var(--gold); }
+        .stat-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px; }
+        
+        /* DIVIDENDO */
+        .div-card { background: var(--card-bg2); border-radius: 8px; padding: 10px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.1); }
+        .div-header { display: flex; justify-content: space-between; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 5px; margin-bottom: 10px; }
+        .winner-box { background: rgba(0, 200, 83, 0.1); border: 1px solid var(--green); border-radius: 5px; padding: 8px; margin-bottom: 10px; }
+        .winner-box span { color: var(--green); font-weight: bold; }
+
+        @media (max-width: 500px) {
+            .header h1 { font-size: 1rem; }
+            .tabla-main { font-size: 0.65rem; }
+            .tabla-main input[type="number"] { width: 50px; }
+            .tabla-main input[type="text"] { width: 80px; }
+            .resumen-carrera { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- CAPA DE SEGURIDAD (INCOGNITO) -->
+<div id="securityLayer">
+    <h3>ACCESO RESTRINGIDO</h3>
+    <input type="password" id="gatewayKey" placeholder="Ingresar Código..." onkeydown="if(event.key==='Enter') unlockGateway()">
+</div>
+
+<!-- ENVOLTORIO DE LA APP -->
+<div class="main-app-wrapper" id="appWrapper">
+
+    <!-- PANTALLA DE LOGIN -->
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <h2>🔒 REDR</h2>
+            <p style="font-size:0.8rem; color:#aaa; margin-bottom:20px;">Ingrese contraseña de administrador</p>
+            <input type="password" id="passInput" placeholder="Contraseña" onkeydown="if(event.key==='Enter') login()">
+            <button onclick="login()">ENTRAR</button>
+            <div class="login-error" id="loginError">Contraseña incorrecta</div>
+        </div>
+    </div>
+
+    <!-- APP -->
+    <div class="main-app" id="mainApp">
+        <div class="header">
+            <div class="logo-container">
+                <div class="herradura-icon">U</div>
+                <div class="logo-text">REDR</div>
+            </div>
+            <h1>🎯 SISTEMA HÍPICO INTEGRAL</h1>
+            <div class="fecha-display" id="fechaHeader">📅 Configure fecha</div>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="active" onclick="verSeccion('config')">⚙️ Config</button>
+            <button onclick="verSeccion('socios')">👥 Socios</button>
+            <button onclick="verSeccion('jugadores')">👤 Jugadores</button>
+            <button onclick="verSeccion('remates')">🏁 Remates</button>
+            <button onclick="verSeccion('apuestas')">🏇 Apuestas</button>
+            <button onclick="verSeccion('dividendo')">💰 Dividendo</button>
+            <button onclick="verSeccion('consolidado')">📊 Consolidado</button>
+            <button onclick="verSeccion('saldos')">🧾 Saldos</button>
+            <button onclick="verSeccion('contactos')">📱 Contactos</button>
+        </div>
+
+        <div class="container">
+            
+            <!-- CONFIG -->
+            <div id="config" class="section active">
+                <div class="card">
+                    <h3><i class="ri-settings-3-line"></i> CONFIGURACIÓN</h3>
+                    
+                    <div class="form-row" style="background:rgba(255,215,0,0.1); padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid var(--gold);">
+                        <label>🔒 Clave Acceso:</label>
+                        <input type="password" id="nuevaClave" placeholder="Nueva clave" style="flex:1;">
+                        <button class="btn btn-add" onclick="cambiarClave()">Cambiar</button>
+                    </div>
+                    
+                    <!-- CAMPO PARA CODIGO DE ACCESO PUBLICO -->
+                    <div class="form-row" style="background:rgba(0,255,0,0.1); padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid var(--green);">
+                        <label>🔑 Código Web (Jugadores):</label>
+                        <input type="text" id="codAccesoPublico" placeholder="Ej: apuesta2024" style="flex:1;">
+                        <button class="btn btn-add" onclick="guardarConfig()">Set</button>
+                    </div>
+
+                    <div class="form-row">
+                        <label>📅 Fecha:</label>
+                        <input type="date" id="fechaEvento" onchange="guardarConfig()">
+                    </div>
+                    <div class="form-row">
+                        <label>🏆 Carreras:</label>
+                        <select id="numCarreras" onchange="crearEstructura()"><option value="12">12</option><option value="10">10</option></select>
+                    </div>
+                    <div class="form-row">
+                        <label>🏇 Ejemplares:</label>
+                        <select id="numEjemplares" onchange="crearEstructura()"><option value="6" selected>6</option><option value="8">8</option></select>
+                    </div>
+                    <div class="form-row">
+                        <label>💰 Casa %:</label>
+                        <input type="number" id="comisionCasa" value="25" style="width:50px" onchange="guardarConfig()">
+                    </div>
+                    <div class="form-row">
+                        <label>🎯 Costo Unidad:</label>
+                        <input type="number" id="costoUnidad" value="50" style="width:60px" onchange="guardarConfig()"> Bs.
+                    </div>
+                    <!-- BOTÓN DE EMERGENCIA -->
+                    <div style="margin-top: 15px; text-align: center;">
+                        <button class="btn btn-del" onclick="repararSistema()" style="width:100%;">⚠️ REPARAR / BORRAR DATOS VIEJOS</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SOCIOS -->
+            <div id="socios" class="section">
+                <div class="card">
+                    <h3><i class="ri-team-line"></i> SOCIOS (Solo Remates)</h3>
+                    <div id="sociosGrid"></div>
+                    <div style="text-align:center; margin-top:15px; padding:10px; background:rgba(255,215,0,0.1); border-radius:8px;">
+                        <div style="font-size:0.8rem; color:#ccc">Total Neto Remate</div>
+                        <div style="font-size:1.3rem; font-weight:bold; color:var(--gold)" id="totalNetoRemate">Bs. 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JUGADORES -->
+            <div id="jugadores" class="section">
+                <div class="card">
+                    <h3><i class="ri-user-add-line"></i> LISTA DE JUGADORES</h3>
+                    <div style="display:flex; gap:6px; margin-bottom:10px;">
+                        <input type="text" id="nuevoJugador" placeholder="Nombre..." style="flex:1; padding:6px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; border-radius:5px;">
+                        <button class="btn btn-add" onclick="agregarJugador()">+</button>
+                    </div>
+                    <div id="listaJugadores" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+                </div>
+            </div>
+
+            <!-- REMATES -->
+            <div id="remates" class="section"><div id="rematesContainer"></div></div>
+
+            <!-- APUESTAS -->
+            <div id="apuestas" class="section">
+                <div class="card">
+                    <h3><i class="ri-horse-line"></i> REGISTRO DE APUESTAS</h3>
+                    <div id="apuestasContainer"></div>
+                </div>
+            </div>
+
+            <!-- DIVIDENDO -->
+            <div id="dividendo" class="section">
+                <div class="card">
+                    <h3><i class="ri-money-dollar-circle-line"></i> CÁLCULO DE DIVIDENDOS</h3>
+                    <p style="font-size:0.75rem; color:#aaa; margin-bottom:10px;">El ganador se toma automáticamente de la pestaña Remates.</p>
+                    <div id="dividendoContainer"></div>
+                </div>
+            </div>
+
+            <!-- CONSOLIDADO -->
+            <div id="consolidado" class="section">
+                <div class="card">
+                    <h3><i class="ri-bar-chart-grouped-line"></i> CONSOLIDADO POR CARRERA</h3>
+                    <div id="consolidadoContainer"></div>
+                </div>
+                <div class="card" style="border:2px solid var(--gold);">
+                    <h3>RESUMEN GENERAL DEL DÍA</h3>
+                    <div id="resumenGeneral"></div>
+                </div>
+            </div>
+
+            <!-- SALDOS -->
+            <div id="saldos" class="section">
+                <div class="card">
+                    <h3><i class="ri-money-cny-circle-line"></i> SALDOS FINALES (Remates + Apuestas)</h3>
+                    <div id="saldosContainer"></div>
+                </div>
+            </div>
+
+            <!-- CONTACTOS -->
+            <div id="contactos" class="section"><div class="card"><h3><i class="ri-contacts-book-line"></i> CONTACTOS</h3><div id="contactosGrid"></div></div></div>
+        </div>
+
+        <button class="btn-guardar" onclick="guardarTodo()"><i class="ri-save-fill"></i> Guardar</button>
+    </div>
+
+    <!-- MODAL TICKET -->
+    <div class="modal" id="modalTicket">
+        <div class="ticket" id="ticketContent">
+            <h2>🔥 REDR 🔥</h2>
+            <div class="line"></div>
+            <p style="font-size:0.8rem" id="t_fecha"></p>
+            <h3 id="t_carrera"></h3>
+            <div class="line"></div>
+            <p style="text-align:left;">Hora: <strong id="t_hora"></strong></p>
+            <p style="text-align:left;">Ejemplar: <strong id="t_ejemplar"></strong></p>
+            <p style="text-align:left;">N°: <strong id="t_num"></strong></p>
+            <div class="line"></div>
+            <p>Jugador: <strong id="t_jugador"></strong></p>
+            <p>Monto: <strong id="t_monto"></strong> Bs.</p>
+            <p style="font-size:1.2rem; color:var(--green);">Unidades: <strong id="t_unidades"></strong></p>
+            <div class="line"></div>
+            <button class="btn btn-add" style="width:100%; margin-top:10px;" onclick="cerrarModal()">CERRAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 1. CAPA DE SEGURIDAD (GATEWAY) ---
+    const GATEWAY_KEY_STORAGE = 'redr_gateway_key';
+    // Clave por defecto para entrar a la web. Cámbiala en Config.
+    let currentGatewayKey = localStorage.getItem(GATEWAY_KEY_STORAGE) || 'redr2024'; 
+
+    function unlockGateway() {
+        const input = document.getElementById('gatewayKey').value;
+        // Verificamos si coincide con la clave guardada o la clave por defecto
+        if(input === currentGatewayKey) {
+            document.getElementById('securityLayer').style.display = 'none';
+            document.getElementById('appWrapper').style.display = 'block';
+            initApp(); // Iniciamos la app real
+        } else {
+            alert("Código incorrecto");
+            document.getElementById('gatewayKey').value = '';
+        }
+    }
+    // Si ya se guardó la clave en el navegador, intentamos entrar directo (opcional, por comodidad)
+    // Por seguridad, dejamos que siempre pida la clave, o puedes descomentar lo siguiente:
+    // if(localStorage.getItem('unlocked') === 'true') { unlockGatewayDirect(); }
+
+    // --- 2. CONFIGURACIÓN DE SEGURIDAD INTERNA ---
+    const DEFAULT_PASSWORD = 'redr2024'; // Clave de administrador
+
+    // FUNCIÓN DE LOGIN INTERNO
+    function login() {
+        const input = document.getElementById('passInput').value;
+        const storedPass = localStorage.getItem('redr_pass') || DEFAULT_PASSWORD;
+        
+        if (input === storedPass) {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            init(); // Iniciar la app
+        } else {
+            document.getElementById('loginError').style.display = 'block';
+            document.getElementById('passInput').value = '';
+        }
+    }
+
+    // FUNCIÓN CAMBIAR CLAVE ADMIN
+    function cambiarClave() {
+        const nueva = document.getElementById('nuevaClave').value;
+        if (nueva.length < 3) { alert("La clave debe tener al menos 3 caracteres."); return; }
+        localStorage.setItem('redr_pass', nueva);
+        alert("✅ Contraseña de administrador actualizada.");
+        document.getElementById('nuevaClave').value = '';
+    }
+
+    // --- DATOS POR DEFECTO ---
+    const DEFAULT_DATA = {
+        config: { fecha:'', numCarreras:12, numEjemplares:6, comision:25, costoUnidad:50 },
+        socios: [{nombre:'Socio 1', porcentaje:50}, {nombre:'Socio 2', porcentaje:33}, {nombre:'Socio 3', porcentaje:17}],
+        jugadores: ['CASA'],
+        remates: [],
+        apuestas: [],
+        resultados: [],
+        contactos: {}
+    };
+
+    let data = {};
+
+    // FUNCIÓN DE CARGA SEGURA
+    function cargarDatos() {
+        try {
+            const saved = localStorage.getItem('redr_integral');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed.config && parsed.remates && parsed.apuestas) {
+                    data = parsed;
+                } else {
+                    throw new Error("Datos incompletos");
+                }
+            } else {
+                data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            }
+        } catch (e) {
+            console.error("Error cargando, usando defecto:", e);
+            data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+    }
+    
+    // CARGAR DATOS (pero no iniciar UI hasta login)
+    cargarDatos();
+    let timers = {};
+
+    // INIT
+    function init() {
+        if(!data.config) data.config = DEFAULT_DATA.config;
+        if(!data.socios) data.socios = DEFAULT_DATA.socios;
+        if(!data.jugadores) data.jugadores = ['CASA'];
+        if(!data.remates) data.remates = [];
+        if(!data.apuestas) data.apuestas = [];
+        if(!data.resultados) data.resultados = [];
+        if(!data.contactos) data.contactos = {};
+
+        document.getElementById('fechaEvento').value = data.config.fecha || '';
+        document.getElementById('numCarreras').value = data.config.numCarreras || 12;
+        document.getElementById('numEjemplares').value = data.config.numEjemplares || 6;
+        document.getElementById('comisionCasa').value = data.config.comision || 25;
+        document.getElementById('costoUnidad').value = data.config.costoUnidad || 50;
+        
+        // Cargar clave pública si existe
+        document.getElementById('codAccesoPublico').value = localStorage.getItem(GATEWAY_KEY_STORAGE) || 'redr2024';
+        
+        if(data.config.fecha) document.getElementById('fechaHeader').textContent = data.config.fecha;
+        
+        if(data.remates.length === 0) crearEstructura();
+        
+        renderAll();
+    }
+
+    // FUNCIÓN REPARAR
+    function repararSistema() {
+        if(confirm("Esto borrará todos los datos de carreras y la contraseña volverá a ser 'redr2024'. ¿Continuar?")) {
+            localStorage.removeItem('redr_integral');
+            localStorage.removeItem('redr_pass');
+            localStorage.removeItem(GATEWAY_KEY_STORAGE);
+            location.reload();
+        }
+    }
+
+    function verSeccion(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        if(id==='dividendo') renderDividendo();
+        if(id==='consolidado') renderConsolidado();
+        if(id==='saldos') renderSaldos();
+    }
+
+    function guardarConfig() {
+        data.config.fecha = document.getElementById('fechaEvento').value;
+        data.config.comision = parseInt(document.getElementById('comisionCasa').value) || 25;
+        data.config.costoUnidad = parseInt(document.getElementById('costoUnidad').value) || 50;
+        document.getElementById('fechaHeader').textContent = data.config.fecha;
+        
+        // Guardar código de acceso público
+        const nuevoCod = document.getElementById('codAccesoPublico').value;
+        localStorage.setItem(GATEWAY_KEY_STORAGE, nuevoCod);
+        currentGatewayKey = nuevoCod; // Actualizar variable en memoria
+        
+        guardarTodo();
+    }
+
+    function crearEstructura() {
+        const num = parseInt(document.getElementById('numCarreras').value);
+        const numEj = parseInt(document.getElementById('numEjemplares').value);
+        data.config.numCarreras = num;
+        data.config.numEjemplares = numEj;
+        
+        data.remates = [];
+        data.apuestas = [];
+        data.resultados = [];
+
+        for(let i=1; i<=num; i++) {
+            let ejems = [];
+            for(let j=1; j<=numEj; j++) ejems.push({num:j, nombre:'', precio:0, esGanador:false});
+            data.remates.push({numero:i, hora:'12:00', distancia:'1200', ejemplares: ejems, pote: 0});
+            data.apuestas.push({numero:i, lista: []});
+            data.resultados.push({numero:i, dividendo:0, incentivo:0});
+        }
+        guardarTodo();
+        renderAll();
+    }
+
+    function renderAll() {
+        renderSocios();
+        renderJugadores();
+        renderRemates();
+        renderApuestas();
+        renderContactos();
+    }
+
+    // --- SOCIOS ---
+    function renderSocios() {
+        let totalNeto = 0;
+        if(data.remates && data.remates.length > 0) {
+            data.remates.forEach(c => {
+                if(c.ejemplares) c.ejemplares.forEach(e => totalNeto += (e.precio || 0));
+                totalNeto += (c.pote || 0);
+            });
+        }
+        
+        document.getElementById('totalNetoRemate').textContent = `Bs. ${totalNeto}`;
+        document.getElementById('sociosGrid').innerHTML = data.socios.map((s, i) => `
+            <div class="cons-card" style="display:flex; justify-content:space-between; align-items:center;">
+                <input type="text" value="${s.nombre}" onchange="updateSocio(${i}, 'nombre', this.value)" style="width:80px; background:transparent; border:none; color:#fff; font-weight:bold;">
+                <div>
+                    <input type="number" value="${s.porcentaje}" onchange="updateSocio(${i}, 'porcentaje', this.value)" style="width:40px; background:transparent; border:none; color:#fff;"> %
+                    <span style="margin-left:10px; color:var(--green); font-weight:bold;">${(totalNeto * (s.porcentaje/100)).toFixed(0)}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+    function updateSocio(i, c, v) { data.socios[i][c] = c==='porcentaje' ? parseFloat(v) : v; guardarTodo(); renderSocios(); }
+
+    // --- JUGADORES ---
+    function renderJugadores() {
+        document.getElementById('listaJugadores').innerHTML = data.jugadores.map(j => `
+            <div style="background:rgba(255,255,255,0.1); padding:4px 8px; border-radius:10px; font-size:0.75rem; display:flex; align-items:center; gap:5px;">
+                ${j} ${j!=='CASA' ? `<span style="cursor:pointer; color:var(--red);" onclick="eliminarJugador('${j}')"><i class="ri-close-line"></i></span>` : ''}
+            </div>
+        `).join('');
+    }
+    function agregarJugador() { let n = document.getElementById('nuevoJugador').value.trim().toUpperCase(); if(n && !data.jugadores.includes(n)) { data.jugadores.push(n); guardarTodo(); renderJugadores(); } document.getElementById('nuevoJugador').value = ''; }
+    function eliminarJugador(j) { data.jugadores = data.jugadores.filter(x => x !== j); guardarTodo(); renderJugadores(); renderRemates(); renderApuestas(); }
+
+    // --- REMATES ---
+    function renderRemates() {
+        if(!data.remates || data.remates.length === 0) { document.getElementById('rematesContainer').innerHTML = '<p style="padding:20px; text-align:center">No hay carreras creadas.</p>'; return; }
+        
+        document.getElementById('rematesContainer').innerHTML = data.remates.map((c, ci) => {
+            let totalCarrera = 0;
+            if(c.ejemplares) c.ejemplares.forEach(e => totalCarrera += (e.precio || 0));
+            totalCarrera += (c.pote || 0);
+            
+            return `
+            <div class="carrera-card">
+                <div class="carrera-header">
+                    <div class="carrera-top-row">
+                        <span class="carrera-numero">🏆 REMATE ${c.numero}</span>
+                    </div>
+                    <div class="carrera-inputs-row">
+                        <input type="time" value="${c.hora || '12:00'}" onchange="updateRemate(${ci}, 'hora', this.value)">
+                        <input type="text" value="${c.distancia || '1200'}" placeholder="Dist" onchange="updateRemate(${ci}, 'distancia', this.value)">
+                    </div>
+                </div>
+                <div class="ejemplares-controls">
+                    <div style="color:var(--gold)">🏇 ${(c.ejemplares || []).length} Ejemplares</div>
+                    <div>
+                        <button class="btn btn-add" onclick="addEjemplar(${ci})">+</button>
+                        <button class="btn btn-del" onclick="delEjemplar(${ci})">-</button>
+                    </div>
+                </div>
+                <div class="tabla-scroll">
+                    <table class="tabla-main">
+                        <thead><tr><th>✔</th><th>N°</th><th>EJEMPLAR</th><th>MONTO</th><th>JUGADOR</th></tr></thead>
+                        <tbody>
+                            ${(c.ejemplares || []).map((e, ei) => `
+                                <tr class="${e.esGanador ? 'fila-ganador' : ''}">
+                                    <td><input type="checkbox" class="check-ganador" ${e.esGanador?'checked':''} onclick="toggleGanador(${ci}, ${ei})"></td>
+                                    <td>${e.num}</td>
+                                    <td><input type="text" value="${e.nombre}" onchange="updateEjemplar(${ci},${ei},'nombre',this.value)"></td>
+                                    <td><input type="number" value="${e.precio}" onchange="updateEjemplar(${ci},${ei},'precio',this.value)"></td>
+                                    <td>
+                                        <select onchange="updateEjemplar(${ci},${ei},'jugador',this.value)">
+                                            <option value="">CASA</option>
+                                            ${data.jugadores.filter(j=>j!=='CASA').map(j => `<option value="${j}" ${e.jugador===j?'selected':''}>${j}</option>`).join('')}
+                                            <option value="RET" ${e.jugador==='RET'?'selected':''}>RET</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="resumen-carrera">
+                    <div class="resumen-item"><span class="label">TOTAL</span><span class="valor" style="color:var(--gold)">${totalCarrera}</span></div>
+                    <div class="resumen-item"><span class="label">EN CASA</span><span class="valor" style="color:var(--orange)">${(c.ejemplares || []).filter(e=>!e.jugador).reduce((a,b)=>a+(b.precio||0),0)}</span></div>
+                    <div class="resumen-item pote"><span class="label">POTE</span><input type="number" value="${c.pote || 0}" onchange="updateRemate(${ci}, 'pote', this.value)"></div>
+                </div>
+                <div class="timers-row">
+                    <div class="timer-mini"><span>Cierre:</span><input type="text" id="tm1_${ci}" value="20:00" readonly><button class="btn btn-timer" onclick="startT(20,${ci})">▶</button></div>
+                    <div class="timer-mini"><span>Rep:</span><input type="text" id="tm2_${ci}" value="01:00" readonly><button class="btn btn-timer" onclick="startT(1,${ci},true)">▶</button></div>
+                </div>
+            </div>
+        `).join('');
+    }
+    function updateRemate(ci, c, v) { data.remates[ci][c] = c === 'pote' ? parseFloat(v)||0 : v; guardarTodo(); renderRemates(); renderSocios(); }
+    function addEjemplar(ci) { data.remates[ci].ejemplares.push({num: (data.remates[ci].ejemplares.length+1), nombre:'', precio:0, esGanador:false}); guardarTodo(); renderRemates(); }
+    function delEjemplar(ci) { if(data.remates[ci].ejemplares.length > 1) { data.remates[ci].ejemplares.pop(); guardarTodo(); renderRemates(); } }
+    function updateEjemplar(ci, ei, c, v) { data.remates[ci].ejemplares[ei][c] = c==='precio' ? parseFloat(v)||0 : v; guardarTodo(); renderRemates(); renderSocios(); }
+    function toggleGanador(ci, ei) { data.remates[ci].ejemplares.forEach((e, i) => e.esGanador = (i === ei)); guardarTodo(); renderRemates(); renderApuestas(); renderDividendo(); renderConsolidado(); }
+
+    // --- APUESTAS ---
+    function renderApuestas() {
+        const costoU = parseFloat(data.config.costoUnidad) || 50;
+        document.getElementById('apuestasContainer').innerHTML = data.apuestas.map((c, ci) => `
+            <div style="margin-bottom:15px; border:1px solid rgba(255,255,255,0.1); border-radius:6px;">
+                <div style="display:flex; justify-content:space-between; background:var(--card-bg2); padding:8px;">
+                    <strong>Carrera ${c.numero}</strong>
+                    <button class="btn btn-add" style="font-size:0.7rem; padding:2px 8px;" onclick="addApuesta(${ci})">+ Apuesta</button>
+                </div>
+                <div class="tabla-scroll">
+                    <table class="tabla-main" style="margin:0;">
+                        <thead><tr><th>HORA</th><th>N°</th><th>EJEMPLAR</th><th>MONTO</th><th>UNID.</th><th>JUGADOR</th><th>TICKET</th><th></th></tr></thead>
+                        <tbody>
+                            ${(c.lista || []).map((a, ai) => `
+                                <tr>
+                                    <td><input type="time" value="${a.hora}" onchange="updateApuesta(${ci},${ai},'hora',this.value)"></td>
+                                    <td><input type="number" value="${a.ejemplarNum}" style="width:40px" onchange="updateApuesta(${ci},${ai},'ejemplarNum',this.value)"></td>
+                                    <td style="background:rgba(255,255,255,0.05); font-weight:bold;">${getNombreEjemplar(ci, a.ejemplarNum)}</td>
+                                    <td><input type="number" value="${a.monto}" onchange="updateApuesta(${ci},${ai},'monto',this.value)"></td>
+                                    <td style="color:var(--gold); font-weight:bold;">${((a.monto || 0) / costoU).toFixed(1)}</td>
+                                    <td>
+                                        <select onchange="updateApuesta(${ci},${ai},'jugador',this.value)">
+                                            <option value="">Select...</option>
+                                            ${data.jugadores.filter(j=>j!=='CASA').map(j => `<option value="${j}" ${a.jugador===j?'selected':''}>${j}</option>`).join('')}
+                                        </select>
+                                    </td>
+                                    <td><button class="btn btn-add" style="padding:2px 6px;" onclick="genTicket(${ci},${ai})">🎫</button></td>
+                                    <td><button class="btn btn-del" style="padding:2px 6px;" onclick="delApuesta(${ci},${ai})">X</button></td>
+                                </tr>
+                            `).join('')}
+                            ${c.lista.length===0 ? '<tr><td colspan="8" style="color:#666; padding:10px">Sin apuestas</td></tr>' : ''}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `).join('');
+    }
+    function getNombreEjemplar(ci, num) { const e = (data.remates[ci].ejemplares || []).find(x => x.num == num); return e ? e.nombre : '-'; }
+    function addApuesta(ci) { 
+        const now = new Date(); 
+        const hora = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        data.apuestas[ci].lista.push({hora: hora, ejemplarNum:1, monto:0, jugador:''}); 
+        guardarTodo(); 
+        renderApuestas(); 
+    }
+    function delApuesta(ci, ai) { data.apuestas[ci].lista.splice(ai,1); guardarTodo(); renderApuestas(); }
+    function updateApuesta(ci, ai, c, v) { 
+        data.apuestas[ci].lista[ai][c] = c==='monto'||c==='ejemplarNum' ? parseFloat(v)||0 : v; 
+        guardarTodo(); 
+        renderApuestas(); 
+    }
+    
+    function genTicket(ci, ai) {
+        const a = data.apuestas[ci].lista[ai];
+        const costoU = parseFloat(data.config.costoUnidad) || 50;
+        document.getElementById('t_fecha').textContent = data.config.fecha;
+        document.getElementById('t_carrera').textContent = `Carrera N° ${data.apuestas[ci].numero}`;
+        document.getElementById('t_hora').textContent = a.hora;
+        document.getElementById('t_num').textContent = a.ejemplarNum;
+        document.getElementById('t_ejemplar').textContent = getNombreEjemplar(ci, a.ejemplarNum);
+        document.getElementById('t_jugador').textContent = a.jugador;
+        document.getElementById('t_monto').textContent = a.monto;
+        document.getElementById('t_unidades').textContent = ((a.monto || 0) / costoU).toFixed(2);
+        document.getElementById('modalTicket').style.display = 'flex';
+    }
+    function cerrarModal() { document.getElementById('modalTicket').style.display = 'none'; }
+
+    // --- DIVIDENDO ---
+    function renderDividendo() {
+        const costoU = parseFloat(data.config.costoUnidad) || 50;
+        
+        document.getElementById('dividendoContainer').innerHTML = data.remates.map((r, ci) => {
+            const a = data.apuestas[ci];
+            const res = data.resultados[ci] || {dividendo:0, incentivo:0};
+            const ganador = r.ejemplares.find(e => e.esGanador);
+            
+            const gNum = ganador ? ganador.num : '-';
+            const gNom = ganador ? ganador.nombre : 'PENDIENTE';
+            
+            let totalApostadoCarrera = 0;
+            let totalPagadoCarrera = 0;
+            let ganadoresDetalle = [];
+
+            a.lista.forEach(ap => {
+                totalApostadoCarrera += (ap.monto || 0);
+                if(ganador && ap.ejemplarNum == ganador.num) {
+                    const unid = (ap.monto || 0) / costoU;
+                    const pago = (parseFloat(res.dividendo || 0) + parseFloat(res.incentivo || 0)) * unid;
+                    totalPagadoCarrera += pago;
+                    ganadoresDetalle.push({jugador: ap.jugador, unid: unid.toFixed(1), pago: pago.toFixed(0)});
+                }
+            });
+
+            const balance = totalApostadoCarrera - totalPagadoCarrera;
+
+            return `
+                <div class="div-card">
+                    <div class="div-header">
+                        <span><strong>Carrera ${r.numero}</strong></span>
+                        <span>Ganador: <strong style="color:var(--gold)">${gNum} - ${gNom}</strong></span>
+                    </div>
+                    
+                    <div class="winner-box">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                            <span>Dividendo:</span>
+                            <input type="number" value="${res.dividendo}" onchange="updateResultado(${ci}, 'dividendo', this.value)" style="width:80px; background:transparent; border-bottom:1px solid var(--green); color:var(--green); text-align:right; font-weight:bold;">
+                        </div>
+                        <div style="display:flex; justify-content:space-between;">
+                            <span>Incentivo (+):</span>
+                            <input type="number" value="${res.incentivo}" onchange="updateResultado(${ci}, 'incentivo', this.value)" style="width:80px; background:transparent; border-bottom:1px solid var(--green); color:var(--green); text-align:right; font-weight:bold;">
+                        </div>
+                    </div>
+
+                    <div style="background:rgba(0,0,0,0.2); padding:8px; border-radius:4px; margin-bottom:8px;">
+                        <div style="font-size:0.8rem; margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.1);">PAGOS A JUGADORES:</div>
+                        ${ganadoresDetalle.length > 0 ? ganadoresDetalle.map(g => `
+                            <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-top:4px;">
+                                <span>${g.jugador} (${g.unid} u.)</span>
+                                <strong style="color:var(--green)">+ ${g.pago} Bs.</strong>
+                            </div>
+                        `).join('') : '<div style="color:#666; font-size:0.8rem">Nadie acertó o sin ganador.</div>'}
+                    </div>
+
+                    <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:8px;">
+                        <div class="stat-row"><span>Total Apostado:</span><span>${totalApostadoCarrera} Bs.</span></div>
+                        <div class="stat-row"><span>Total Pagado:</span><span style="color:var(--red)">${totalPagadoCarrera.toFixed(0)} Bs.</span></div>
+                        <div class="stat-row" style="font-weight:bold; font-size:1rem;">
+                            <span>Balance Casa:</span>
+                            <span style="color:${balance>=0 ? 'var(--green)' : 'var(--red)'}">${balance.toFixed(0)} Bs.</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function updateResultado(ci, c, v) {
+        if(!data.resultados[ci]) data.resultados[ci] = {dividendo:0, incentivo:0};
+        data.resultados[ci][c] = parseFloat(v) || 0;
+        guardarTodo();
+        renderDividendo();
+    }
+
+    // --- CONSOLIDADO ---
+    function renderConsolidado() {
+        let totalApostadoDia = 0;
+        let totalPagadoDia = 0;
+        let totalUnidadesDia = 0;
+        const costoU = parseFloat(data.config.costoUnidad) || 50;
+
+        document.getElementById('consolidadoContainer').innerHTML = data.remates.map((r, ci) => {
+            const a = data.apuestas[ci];
+            const res = data.resultados[ci] || {dividendo:0, incentivo:0};
+            const ganador = r.ejemplares.find(e => e.esGanador);
+            
+            let apostado = 0;
+            let pagado = 0;
+            let unidades = 0;
+
+            a.lista.forEach(ap => {
+                apostado += (ap.monto || 0);
+                unidades += ((ap.monto || 0) / costoU);
+                if(ganador && ap.ejemplarNum == ganador.num) {
+                    pagado += (parseFloat(res.dividendo || 0) + parseFloat(res.incentivo || 0)) * ((ap.monto || 0) / costoU);
+                }
+            });
+
+            totalApostadoDia += apostado;
+            totalPagadoDia += pagado;
+            totalUnidadesDia += unidades;
+
+            const balance = apostado - pagado;
+
+            return `
+                <div class="cons-card">
+                    <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:5px;">
+                        <strong>Carrera ${r.numero}</strong>
+                        <span>Ganador: <strong style="color:var(--gold)">${ganador ? ganador.num : '-'}</strong></span>
+                    </div>
+                    <div class="stat-row"><span>Apostado:</span><span>${apostado} Bs.</span></div>
+                    <div class="stat-row"><span>Unidades:</span><span>${unidades.toFixed(1)}</span></div>
+                    <div class="stat-row"><span>Pagado:</span><span style="color:var(--red)">${pagado.toFixed(0)} Bs.</span></div>
+                    <div class="stat-row" style="font-weight:bold; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px; margin-top:5px;">
+                        <span>Balance:</span>
+                        <span style="color:${balance>=0 ? 'var(--green)' : 'var(--red)'}">${balance.toFixed(0)} Bs.</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('resumenGeneral').innerHTML = `
+            <div class="stat-row"><span>Total Apostado:</span><strong>${totalApostadoDia} Bs.</strong></div>
+            <div class="stat-row"><span>Total Unidades:</span><strong>${totalUnidadesDia.toFixed(1)}</strong></div>
+            <div class="stat-row"><span>Total Pagado:</span><strong style="color:var(--red)">${totalPagadoDia.toFixed(0)} Bs.</strong></div>
+            <div class="stat-row" style="font-size:1.2rem; margin-top:10px; border-top:1px solid #333; padding-top:10px;">
+                <span>BALANCE FINAL:</span>
+                <strong style="color:${(totalApostadoDia-totalPagadoDia)>=0 ? 'var(--green)' : 'var(--red)'}">${(totalApostadoDia-totalPagadoDia).toFixed(0)} Bs.</strong>
+            </div>
+        `;
+    }
+
+    // --- SALDOS CRUZADOS ---
+    function renderSaldos() {
+        let saldos = {};
+        data.jugadores.forEach(j => { if(j!=='CASA') saldos[j] = { remate: 0, apuestas: 0 }; });
+
+        // 1. Remates
+        data.remates.forEach(c => {
+            c.ejemplares.forEach(e => {
+                if(e.jugador && saldos[e.jugador]) {
+                    saldos[e.jugador].remate -= (e.precio || 0);
+                    if(e.esGanador) saldos[e.jugador].remate += (c.pote || 0);
+                }
+            });
+        });
+
+        // 2. Apuestas
+        const costoU = parseFloat(data.config.costoUnidad) || 50;
+        data.apuestas.forEach((c, ci) => {
+            const ganador = data.remates[ci].ejemplares.find(e => e.esGanador);
+            const res = data.resultados[ci] || {dividendo:0, incentivo:0};
+            
+            c.lista.forEach(a => {
+                if(a.jugador && saldos[a.jugador]) {
+                    saldos[a.jugador].apuestas -= (a.monto || 0);
+                    if(ganador && a.ejemplarNum == ganador.num) {
+                        const pago = (parseFloat(res.dividendo || 0) + parseFloat(res.incentivo || 0)) * ((a.monto || 0) / costoU);
+                        saldos[a.jugador].apuestas += pago;
+                    }
+                }
+            });
+        });
+
+        document.getElementById('saldosContainer').innerHTML = `
+            <table class="tabla-main" style="min-width:100%;">
+                <thead><tr><th>JUGADOR</th><th>REMATE</th><th>APUESTAS</th><th>TOTAL</th></tr></thead>
+                <tbody>
+                    ${Object.keys(saldos).map(j => {
+                        const s = saldos[j];
+                        const total = s.remate + s.apuestas;
+                        return `
+                            <tr>
+                                <td>${j}</td>
+                                <td style="color:${s.remate>=0?'var(--green)':'var(--red)'}">${s.remate.toFixed(0)}</td>
+                                <td style="color:${s.apuestas>=0?'var(--green)':'var(--red)'}">${s.apuestas.toFixed(0)}</td>
+                                <td style="font-weight:bold; color:${total>=0?'var(--green)':'var(--red)'}">${total.toFixed(0)}</td>
+                            </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    // --- TIMERS ---
+    function startT(mins, ci, isRep=false) {
+        const id = isRep ? `tm2_${ci}` : `tm1_${ci}`;
+        const k = `${ci}_${isRep}`;
+        const disp = document.getElementById(id);
+        if(timers[k]) { clearInterval(timers[k]); timers[k]=null; return; }
+        let t = mins*60;
+        timers[k] = setInterval(() => {
+            let m=Math.floor(t/60), s=t%60;
+            disp.value = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            if(t<=0) { clearInterval(timers[k]); timers[k]=null; alert("FIN!"); }
+            t--;
+        }, 1000);
+    }
+
+    // --- CONTACTOS ---
+    function renderContactos() {
+        const lista = data.jugadores.filter(j => j !== 'CASA');
+        if(lista.length === 0) { document.getElementById('contactosGrid').innerHTML = '<p style="color:#aaa; padding:10px;">No hay jugadores.</p>'; return; }
+        const bancos = ['Banco de Venezuela','Banco Provincial','Banesco','Mercantil','BBVA Provincial','Banco Exterior','BNC','Banco del Tesoro','Otro'];
+        document.getElementById('contactosGrid').innerHTML = lista.map(j => {
+            const c = data.contactos[j] || { cedula:'', banco:'', telefono:'', correo:'' };
+            return `
+            <div style="background:rgba(255,255,255,0.03); padding:12px; border-radius:8px; margin-bottom:10px; border-left:4px solid var(--gold);">
+                <div style="font-size:1rem; font-weight:bold; color:var(--gold); margin-bottom:8px;"><i class="ri-user-fill"></i> ${j}</div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                    <div><label style="font-size:0.7rem; color:#aaa;">Cédula</label><input type="text" value="${c.cedula}" onchange="updateContacto('${j}', 'cedula', this.value)" placeholder="V-"></div>
+                    <div><label style="font-size:0.7rem; color:#aaa;">Banco</label><select onchange="updateContacto('${j}', 'banco', this.value)" style="width:100%;"><option value="">Select...</option>${bancos.map(b => `<option value="${b}" ${c.banco===b?'selected':''}>${b}</option>`).join('')}</select></div>
+                    <div><label style="font-size:0.7rem; color:#aaa;">Teléfono</label><input type="text" value="${c.telefono}" onchange="updateContacto('${j}', 'telefono', this.value)" placeholder="0414..."></div>
+                    <div><label style="font-size:0.7rem; color:#aaa;">Correo</label><input type="email" value="${c.correo}" onchange="updateContacto('${j}', 'correo', this.value)" placeholder="@"></div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+    function updateContacto(j, c, v) { if(!data.contactos[j]) data.contactos[j] = {cedula:'', banco:'', telefono:'', correo:''}; data.contactos[j][c] = v; guardarTodo(); }
+
+    function guardarTodo() {
+        try {
+            localStorage.setItem('redr_integral', JSON.stringify(data));
+            const btn = document.querySelector('.btn-guardar');
+            if(btn) { btn.innerHTML = '<i class="ri-check-fill"></i> OK'; setTimeout(() => btn.innerHTML = '<i class="ri-save-fill"></i> Guardar', 1000); }
+        } catch(e) {
+            console.error("Error guardando", e);
+            alert("Hubo un error al guardar. Tu navegador puede tener el almacenamiento lleno.");
+        }
+    }
+</script>
+</body>
+</html>
